@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pengaturan & Pemetaan — Rekap FOS Painan</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    :root { --bg: #f8fafc; --surface: #fff; --border: #e2e8f0; --text: #0f172a; --muted: #64748b; --brand: #c8102e; --brand-dark: #a50d26; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+    .topbar { height: 60px; background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; position: sticky; top: 0; z-index: 20; }
+    .brand { font-weight: 700; font-size: 16px; }
+    .nav { display: flex; gap: 20px; overflow-x: auto; }
+    .nav a { text-decoration: none; color: var(--muted); font-size: 13px; font-weight: 500; white-space: nowrap; padding: 6px 0; border-bottom: 2px solid transparent; }
+    .nav a.active, .nav a:hover { color: var(--brand); }
+    .nav a.active { border-bottom-color: var(--brand); }
+    .container { max-width: 1120px; margin: 0 auto; padding: 24px; display: grid; gap: 20px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; display: grid; gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+    label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 5px; color: #334155; }
+    input, select { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; background: #fff; }
+    .mono { font-family: ui-monospace, monospace; }
+    .btn { border: 1px solid var(--border); background: #fff; color: var(--text); padding: 8px 14px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .btn-primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .btn-primary:hover { background: var(--brand-dark); }
+    .rule-card { border: 1px solid var(--border); border-radius: 10px; padding: 14px; display: grid; gap: 10px; background: #f8fafc; }
+    .muted { font-size: 12px; color: var(--muted); }
+    .toast { padding: 10px 14px; border-radius: 8px; font-size: 12px; background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Rekap FOS Painan</div>
+    <nav class="nav">
+      <a href="index.html">Pratinjau Hasil FOS</a>
+      <a href="antrean.html">Antrean Persetujuan</a>
+      <a href="pengaturan.html" class="active">Pengaturan & Pemetaan</a>
+      <a href="riwayat.html">Riwayat Kirim</a>
+    </nav>
+    <button class="btn btn-primary" id="btnSaveAll">Simpan Pengaturan</button>
+  </header>
+
+  <main class="container">
+    <div id="toast" class="toast hidden"></div>
+
+    <section class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+          <h1 style="font-size:16px;">1. Konfigurasi Dua Spreadsheet Google Sheets</h1>
+          <p class="muted">Bisa tempel link Google Sheets lengkap atau langsung ID-nya.</p>
+        </div>
+        <button class="btn" id="btnSwap">Tukar Sumber ↔ Tujuan</button>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label for="sourceId">Spreadsheet Sumber (Data Painan — Mentah CS)</label>
+          <input id="sourceId" class="mono" />
+        </div>
+        <div>
+          <label for="targetId">Spreadsheet Tujuan (Standar FOS — Rekap)</label>
+          <input id="targetId" class="mono" />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label for="sourceTab">Nama Tab Sumber di Data Painan (kosong = tab pertama)</label>
+          <input id="sourceTab" placeholder="Contoh: Data Painan" />
+        </div>
+        <div>
+          <label for="lastSyncedRow">Checkpoint Baris Terakhir Data Painan (0 = deteksi duplikat otomatis)</label>
+          <input id="lastSyncedRow" type="number" min="0" class="mono" />
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+          <h2 style="font-size:16px;">2. Kata Kunci Pengelompokan Tab Standar FOS</h2>
+          <p class="muted">Atur nama tab di Standar FOS dan kata kunci jenis transaksi (dipisahkan koma) agar otomatis dikelompokkan.</p>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn" id="btnAddRule">+ Tambah Aturan Tab</button>
+        </div>
+      </div>
+      <div id="rulesContainer" style="display:grid; gap:12px;"></div>
+    </section>
+  </main>
+
+  <script>
+    const SETTINGS_KEY = 'rekap_fos_settings_v1';
+    const DEFAULT_SETTINGS = {
+      sourceId: '1zYuYpnO1UcYXiSzv7_c8VV-ZPv0LDJWUIgJ2lUkY_hQ',
+      targetId: '1x1LXocBBhYBl6Urk1xyBm_TnkJ8Q05w1nOVHAjEU39I',
+      sourceTab: '', headerRow: 0, lastSyncedRow: 0,
+      tabRules: {
+        'Ganti Kartu': { enabled: true, keywords: ['ganti kartu', 'hilang', 'rusak', 'esim', '4g'], columnMapping: {} },
+        'PSB & Migrasi Halo': { enabled: true, keywords: ['psb', 'pasang baru', 'migrasi', 'halo'], columnMapping: {} },
+        'IndiHome': { enabled: true, keywords: ['indihome', 'orbit', 'wifi', 'pindah alamat'], columnMapping: {} },
+        'Pembayaran & Tagihan': { enabled: true, keywords: ['bayar', 'tagihan', 'billing', 'isolir'], columnMapping: {} }
+      }
+    };
+
+    function extractId(input) {
+      const m = String(input || '').trim().match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      return m ? m[1] : String(input || '').trim();
+    }
+
+    let settings;
+    try { settings = { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; }
+    catch { settings = { ...DEFAULT_SETTINGS }; }
+    if (!settings.tabRules || Object.keys(settings.tabRules).length === 0) settings.tabRules = DEFAULT_SETTINGS.tabRules;
+
+    function notify(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg; el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 3000);
+    }
+
+    function renderForm() {
+      document.getElementById('sourceId').value = settings.sourceId;
+      document.getElementById('targetId').value = settings.targetId;
+      document.getElementById('sourceTab').value = settings.sourceTab || '';
+      document.getElementById('lastSyncedRow').value = settings.lastSyncedRow || 0;
+
+      const wrap = document.getElementById('rulesContainer');
+      wrap.innerHTML = Object.entries(settings.tabRules).map(([tabName, rule], idx) => `
+        <div class="rule-card" data-idx="${idx}">
+          <div class="grid-2">
+            <div>
+              <label>Nama Tab Asli di Standar FOS</label>
+              <input class="rule-name" value="${tabName.replace(/"/g, '&quot;')}" />
+            </div>
+            <div>
+              <label>Kata Kunci Jenis Transaksi (pisahkan dengan koma)</label>
+              <input class="rule-kws" value="${(rule.keywords || []).join(', ').replace(/"/g, '&quot;')}" />
+            </div>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <label style="display:flex; align-items:center; gap:6px; margin:0; font-weight:500;">
+              <input type="checkbox" class="rule-en" style="width:auto;" ${rule.enabled !== false ? 'checked' : ''} />
+              Aktifkan pengelompokan otomatis ke tab ini
+            </label>
+            <button class="btn rule-del" type="button" style="color:#b91c1c;">Hapus</button>
+          </div>
+        </div>`).join('');
+
+      wrap.querySelectorAll('.rule-del').forEach((btn, i) => {
+        btn.onclick = () => {
+          const keys = Object.keys(settings.tabRules);
+          delete settings.tabRules[keys[i]];
+          renderForm();
+        };
+      });
+    }
+
+    function collectAndSave() {
+      settings.sourceId = extractId(document.getElementById('sourceId').value);
+      settings.targetId = extractId(document.getElementById('targetId').value);
+      settings.sourceTab = document.getElementById('sourceTab').value.trim();
+      settings.lastSyncedRow = Math.max(0, Number(document.getElementById('lastSyncedRow').value) || 0);
+
+      const nextRules = {};
+      document.querySelectorAll('.rule-card').forEach(card => {
+        const name = card.querySelector('.rule-name').value.trim();
+        if (!name) return;
+        const kws = card.querySelector('.rule-kws').value.split(',').map(x => x.trim()).filter(Boolean);
+        const enabled = card.querySelector('.rule-en').checked;
+        nextRules[name] = { enabled, keywords: kws, columnMapping: settings.tabRules[name]?.columnMapping || {} };
+      });
+      settings.tabRules = nextRules;
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      renderForm();
+      notify('Pengaturan berhasil disimpan dan langsung dipakai di halaman Pratinjau & Antrean.');
+    }
+
+    document.getElementById('btnSwap').onclick = () => {
+      const a = document.getElementById('sourceId').value;
+      const b = document.getElementById('targetId').value;
+      document.getElementById('sourceId').value = b;
+      document.getElementById('targetId').value = a;
+      collectAndSave();
+    };
+    document.getElementById('btnAddRule').onclick = () => {
+      settings.tabRules['Tab Baru ' + (Object.keys(settings.tabRules).length + 1)] = { enabled: true, keywords: [], columnMapping: {} };
+      renderForm();
+    };
+    document.getElementById('btnSaveAll').onclick = collectAndSave;
+
+    renderForm();
+  </script>
+</body>
+</html>
