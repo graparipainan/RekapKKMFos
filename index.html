@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rekap FOS Painan — Pratinjau Hasil FOS</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    :root {
+      --bg: #f8fafc; --surface: #ffffff; --border: #e2e8f0;
+      --text: #0f172a; --muted: #64748b; --brand: #c8102e; --brand-dark: #a50d26;
+      --ok: #15803d; --ok-bg: #f0fdf4; --warn: #b45309; --warn-bg: #fffbeb;
+      --formula: #1d4ed8; --formula-bg: #eff6ff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+    .topbar { height: 60px; background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; position: sticky; top: 0; z-index: 20; }
+    .brand { font-weight: 700; font-size: 16px; white-space: nowrap; }
+    .nav { display: flex; gap: 20px; overflow-x: auto; }
+    .nav a { text-decoration: none; color: var(--muted); font-size: 13px; font-weight: 500; white-space: nowrap; padding: 6px 0; border-bottom: 2px solid transparent; }
+    .nav a.active, .nav a:hover { color: var(--brand); }
+    .nav a.active { border-bottom-color: var(--brand); }
+    .actions { display: flex; gap: 8px; flex-shrink: 0; }
+    .btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 8px 14px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .btn:hover { background: #f1f5f9; }
+    .btn-primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .btn-primary:hover { background: var(--brand-dark); }
+    .btn-dark { background: #0f172a; border-color: #0f172a; color: #fff; }
+    .container { max-width: 1320px; margin: 0 auto; padding: 24px; display: grid; gap: 20px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    .card-pad { padding: 20px; }
+    .banner { padding: 12px 16px; border-radius: 10px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .banner-warn { background: var(--warn-bg); border: 1px solid #fde68a; color: #78350f; }
+    .banner-err { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 14px; }
+    .step-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 14px; font-size: 13px; }
+    .step-box h3 { font-size: 13px; margin-bottom: 6px; }
+    .step-box p { color: #475569; font-size: 12px; }
+    .tabs { display: flex; gap: 8px; padding: 12px 16px; background: #f8fafc; border-bottom: 1px solid var(--border); overflow-x: auto; }
+    .tab-btn { border: 1px solid transparent; background: transparent; padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; color: #475569; cursor: pointer; white-space: nowrap; }
+    .tab-btn.active { background: #fff; border-color: #cbd5e1; color: var(--text); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
+    th, td { padding: 10px 14px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+    th { background: #f8fafc; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+    .row-old { background: #f8fafc; color: #64748b; }
+    .row-div td { background: #f1f5f9; color: #334155; font-weight: 600; font-size: 11px; }
+    .row-new { background: var(--ok-bg); color: var(--text); }
+    .tag-formula { color: var(--formula); font-family: ui-monospace, monospace; font-size: 11px; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Rekap FOS Painan</div>
+    <nav class="nav">
+      <a href="index.html" class="active">Pratinjau Hasil FOS</a>
+      <a href="antrean.html">Antrean Persetujuan</a>
+      <a href="pengaturan.html">Pengaturan & Pemetaan</a>
+      <a href="riwayat.html">Riwayat Kirim</a>
+    </nav>
+    <div class="actions">
+      <button class="btn" id="btnSim">Mode Simulasi</button>
+      <button class="btn btn-primary" id="btnGoogle">Masuk Google Sheets</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="alertBox" class="banner banner-err hidden"></div>
+    <div id="simBanner" class="banner banner-warn hidden">
+      <span><strong>Mode Simulasi Aktif</strong> — Menampilkan contoh data GraPARI Painan tanpa mengubah Google Sheets asli.</span>
+      <a href="antrean.html" class="btn btn-dark" style="text-decoration:none;">Lanjut ke Antrean Persetujuan →</a>
+    </div>
+
+    <section class="card card-pad">
+      <h1 style="font-size:18px; margin-bottom:4px;">Pratinjau Alur Data Painan → Standar FOS</h1>
+      <p class="muted" id="sheetTitleInfo">Klik "Masuk Google Sheets" untuk memuat file asli, atau klik "Mode Simulasi" untuk mencoba contohnya dulu.</p>
+      <div class="grid-3">
+        <div class="step-box">
+          <h3>1. Sumber Data Painan</h3>
+          <p id="statSource">Total baris terbaca: —</p>
+        </div>
+        <div class="step-box">
+          <h3>2. Data Baru Setelah FOS Terakhir</h3>
+          <p id="statNew">Baris lama otomatis dilewati agar tidak ganda.</p>
+        </div>
+        <div class="step-box">
+          <h3>3. Pengelompokan & Proteksi Rumus</h3>
+          <p id="statTarget">Kolom rumus Google Sheets otomatis diamankan dan tidak ditimpa.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-pad" style="border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <div>
+          <h2 style="font-size:15px;">Pratinjau Isi Setiap Tab di Standar FOS (Sebelum & Sesudah)</h2>
+          <p class="muted">Baris abu-abu = data lama terakhir di Standar FOS. Baris hijau = data baru dari Data Painan yang akan masuk tepat di bawahnya.</p>
+        </div>
+        <a href="antrean.html" class="btn btn-primary" style="text-decoration:none;">Buka Antrean & Kirim →</a>
+      </div>
+      <div class="tabs" id="tabStrip"></div>
+      <div class="table-wrap">
+        <table>
+          <thead id="previewHead"></thead>
+          <tbody id="previewBody">
+            <tr><td style="padding:32px; text-align:center;" class="muted">Belum ada data dimuat. Klik <strong>Masuk Google Sheets</strong> atau <strong>Mode Simulasi</strong> di kanan atas.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const GOOGLE_CLIENT_ID = 'ISI_GOOGLE_CLIENT_ID_ANDA.apps.googleusercontent.com';
+    const SETTINGS_KEY = 'rekap_fos_settings_v1';
+    const DEFAULT_SETTINGS = {
+      sourceId: '1zYuYpnO1UcYXiSzv7_c8VV-ZPv0LDJWUIgJ2lUkY_hQ',
+      targetId: '1x1LXocBBhYBl6Urk1xyBm_TnkJ8Q05w1nOVHAjEU39I',
+      sourceTab: '', headerRow: 0, categoryCol: '', timestampCol: '',
+      checkpointMode: 'auto_duplicate', lastSyncedRow: 0, tabRules: {}
+    };
+
+    const SIM_SOURCE = [
+      ['Tanggal', 'No Tiket', 'Petugas CS', 'Nama Pelanggan', 'No HP / Internet', 'Jenis Transaksi', 'Keterangan'],
+      ['13/12/2026 08:35', 'PN-002', 'Dedi', 'Budi Santoso', '085263001188', 'Ganti Kartu Rusak', 'Validasi KTP selesai'],
+      ['13/12/2026 09:08', 'PN-004', 'Rina', 'Arif Rahman', '081275440912', 'Ganti Kartu Hilang', 'Surat kehilangan lengkap'],
+      ['13/12/2026 09:19', 'PN-005', 'Dedi', 'Siti Rahma', '081166459012', 'Migrasi Kartu Halo', 'Halo+ 100K'],
+      ['13/12/2026 09:27', 'PN-006', 'Nadia', 'Zulkifli', '111809551029', 'Pindah Alamat IndiHome', 'Salido ke Pasar Baru'],
+      ['13/12/2026 09:38', 'PN-007', 'Rina', 'Mela Sari', '082284190233', 'Ganti Kartu eSIM', 'Migrasi eSIM']
+    ];
+    const SIM_TARGET = {
+      'Ganti Kartu': {
+        values: [
+          ['No', 'Tanggal', 'Petugas CS', 'Nama Pelanggan', 'No HP / Internet', 'Jenis Transaksi', 'Bulan (Rumus)'],
+          ['127', '12/12/2026 15:40', 'Dedi', 'Ahmad Fauzi', '081266901122', 'Ganti Kartu 4G', 'Desember'],
+          ['128', '13/12/2026 08:35', 'Dedi', 'Budi Santoso', '085263001188', 'Ganti Kartu Rusak', 'Desember']
+        ],
+        formulas: [
+          ['No', 'Tanggal', 'Petugas CS', 'Nama Pelanggan', 'No HP / Internet', 'Jenis Transaksi', 'Bulan (Rumus)'],
+          ['127', '12/12/2026 15:40', 'Dedi', 'Ahmad Fauzi', '081266901122', 'Ganti Kartu 4G', '=TEXT(B2,"mmmm")'],
+          ['128', '13/12/2026 08:35', 'Dedi', 'Budi Santoso', '085263001188', 'Ganti Kartu Rusak', '=TEXT(B3,"mmmm")']
+        ]
+      },
+      'PSB & Migrasi Halo': {
+        values: [
+          ['No', 'Tanggal', 'Petugas CS', 'Nama Pelanggan', 'No HP / Internet', 'Jenis Transaksi', 'Status Cek Dokumen'],
+          ['64', '12/12/2026 16:05', 'Dedi', 'Fajar Pratama', '081166778899', 'Migrasi Halo', 'Lengkap']
+        ],
+        formulas: []
+      },
+      'IndiHome': {
+        values: [
+          ['No', 'Tanggal', 'Petugas CS', 'Nama Pelanggan', 'No HP / Internet', 'Jenis Transaksi', 'Status Cek Dokumen'],
+          ['91', '12/12/2026 13:50', 'Nadia', 'Syafrudin', '111809112233', 'IndiHome Pasang Baru', 'Lengkap']
+        ],
+        formulas: []
+      }
+    };
+
+    let accessToken = null; // In-memory ONLY
+    let state = { snapshots: [], newRows: [], activeTab: '', sourceHeaders: [], isSim: false };
+
+    function loadSettings() {
+      try { return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; }
+      catch { return { ...DEFAULT_SETTINGS }; }
+    }
+    function norm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim(); }
+    function esc(s) { return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+    function showError(msg) {
+      const el = document.getElementById('alertBox');
+      el.textContent = msg; el.classList.toggle('hidden', !msg);
+    }
+
+    function detectHeaderIdx(rows) {
+      const kws = ['no','tanggal','tgl','waktu','timestamp','nama','pelanggan','msisdn','hp','transaksi','layanan','cs'];
+      let best = 0, bestScore = -1;
+      for (let i = 0; i < Math.min(rows.length, 8); i++) {
+        const nonEmpty = (rows[i] || []).filter(c => String(c || '').trim());
+        if (nonEmpty.length < 2) continue;
+        let score = nonEmpty.length;
+        nonEmpty.forEach(c => { if (kws.some(k => norm(c).includes(k))) score += 4; });
+        if (score > bestScore) { bestScore = score; best = i; }
+      }
+      return best;
+    }
+
+    function buildSnapshot(tabName, values, formulas) {
+      const hIdx = detectHeaderIdx(values);
+      const headers = (values[hIdx] || []).map((c, i) => (c || '').trim() || `Kolom ${i + 1}`);
+      const dataRows = [];
+      for (let i = hIdx + 1; i < values.length; i++) {
+        if ((values[i] || []).some(c => String(c || '').trim())) dataRows.push({ sheetRow: i + 1, cells: values[i] });
+      }
+      const lastRow = dataRows.length ? dataRows[dataRows.length - 1].sheetRow : hIdx + 1;
+      const formulaCols = new Set();
+      if (formulas && formulas.length) {
+        const checkRows = [formulas[hIdx] || [], formulas[hIdx + 1] || [], formulas[lastRow - 1] || [], formulas[lastRow] || []];
+        checkRows.forEach(r => r.forEach((c, idx) => { if (String(c || '').trim().startsWith('=')) formulaCols.add(headers[idx]); }));
+      }
+      const fpSet = new Set(dataRows.map(r => r.cells.filter(Boolean).map(norm).filter(t => t.length >= 4).sort().slice(0, 5).join('|')));
+      const noIdx = headers.findIndex(h => ['no','urut'].includes(norm(h)));
+      let lastNo = dataRows.length;
+      if (noIdx >= 0 && dataRows.length) {
+        const parsed = Number(String(dataRows[dataRows.length - 1].cells[noIdx] || '').replace(/\D/g, ''));
+        if (parsed > 0) lastNo = parsed;
+      }
+      return { tabName, headers, lastRow, lastNo, recent: dataRows.slice(-3), formulaCols: Array.from(formulaCols), fpSet };
+    }
+
+    function routeRow(catText, snapshots, rules) {
+      const c = norm(catText);
+      for (const s of snapshots) {
+        const kws = (rules[s.tabName]?.keywords || s.tabName.split(/[\/,&\-+]+/).map(x => x.trim())).filter(Boolean);
+        if (kws.some(k => c.includes(norm(k)) || norm(k).includes(c))) return s.tabName;
+      }
+      return null;
+    }
+
+    function processAndRender(sourceTitle, targetTitle, srcValues, snapshots, isSim) {
+      const settings = loadSettings();
+      const hIdx = settings.headerRow > 0 ? settings.headerRow - 1 : detectHeaderIdx(srcValues);
+      const srcHeaders = (srcValues[hIdx] || []).map((c, i) => (c || '').trim() || `Kolom ${i + 1}`);
+      const catIdx = srcHeaders.findIndex(h => ['jenis transaksi','transaksi','layanan','kategori'].some(k => norm(h).includes(k)));
+      const allFp = new Set(); snapshots.forEach(s => s.fpSet.forEach(fp => allFp.add(fp)));
+
+      const newRows = [];
+      let oldCount = 0;
+      for (let i = hIdx + 1; i < srcValues.length; i++) {
+        const row = srcValues[i] || [];
+        if (!row.some(c => String(c || '').trim())) continue;
+        const fp = row.filter(Boolean).map(norm).filter(t => t.length >= 4).sort().slice(0, 5).join('|');
+        const rowNum = i + 1;
+        if (allFp.has(fp) || (settings.lastSyncedRow > 0 && rowNum <= settings.lastSyncedRow)) { oldCount++; continue; }
+        const mapObj = {}; srcHeaders.forEach((h, idx) => mapObj[h] = (row[idx] || '').trim());
+        const targetTab = routeRow(catIdx >= 0 ? row[catIdx] : row.join(' '), snapshots, settings.tabRules || {});
+        newRows.push({ rowNum, mapObj, targetTab });
+      }
+
+      state = { snapshots, newRows, activeTab: snapshots[0]?.tabName || '', sourceHeaders: srcHeaders, isSim };
+      document.getElementById('simBanner').classList.toggle('hidden', !isSim);
+      document.getElementById('sheetTitleInfo').textContent = `${sourceTitle}  →  ${targetTitle}`;
+      document.getElementById('statSource').textContent = `Total ${newRows.length + oldCount} baris terbaca (${oldCount} sudah ada di FOS).`;
+      document.getElementById('statNew').textContent = `${newRows.length} baris baru siap diperiksa dan disetujui secara berurutan.`;
+      const totalFormulaCols = snapshots.reduce((a, s) => a + s.formulaCols.length, 0);
+      document.getElementById('statTarget').textContent = `${snapshots.length} tab tujuan terbaca · ${totalFormulaCols} kolom rumus terdeteksi & diamankan.`;
+      renderTabs();
+      renderPreviewTable();
+    }
+
+    function renderTabs() {
+      const strip = document.getElementById('tabStrip');
+      strip.innerHTML = state.snapshots.map(s => {
+        const cnt = state.newRows.filter(r => r.targetTab === s.tabName).length;
+        return `<button class="tab-btn ${s.tabName === state.activeTab ? 'active' : ''}" data-tab="${esc(s.tabName)}">${esc(s.tabName)} <span class="mono" style="color:${cnt ? '#15803d' : '#94a3b8'}">+${cnt}</span></button>`;
+      }).join('');
+      strip.querySelectorAll('button').forEach(btn => btn.onclick = () => { state.activeTab = btn.dataset.tab; renderTabs(); renderPreviewTable(); });
+    }
+
+    function renderPreviewTable() {
+      const snap = state.snapshots.find(s => s.tabName === state.activeTab);
+      const head = document.getElementById('previewHead');
+      const body = document.getElementById('previewBody');
+      if (!snap) { head.innerHTML = ''; body.innerHTML = ''; return; }
+
+      const cols = snap.headers.slice(0, 8);
+      head.innerHTML = `<tr><th>Status</th><th>Baris</th>${cols.map(h => `<th>${esc(h)}</th>`).join('')}</tr>`;
+
+      const incoming = state.newRows.filter(r => r.targetTab === snap.tabName);
+      let html = snap.recent.map(r => `
+        <tr class="row-old">
+          <td>Sudah di FOS</td>
+          <td class="mono">#${r.sheetRow}</td>
+          ${cols.map((_, idx) => `<td>${esc(r.cells[idx] || '—')}</td>`).join('')}
+        </tr>`).join('');
+
+      html += `<tr class="row-div"><td colspan="${cols.length + 2}">Batas terakhir tab "${esc(snap.tabName)}" (baris #${snap.lastRow}, No ${snap.lastNo}) — baris baru masuk di bawah ini:</td></tr>`;
+
+      if (incoming.length === 0) {
+        html += `<tr><td colspan="${cols.length + 2}" class="muted" style="text-align:center; padding:20px;">Belum ada baris baru untuk tab ini.</td></tr>`;
+      } else {
+        html += incoming.map((item, idx) => {
+          const cells = cols.map(h => {
+            if (snap.formulaCols.includes(h)) return `<span class="tag-formula">[Rumus Sheet]</span>`;
+            if (['no','urut'].includes(norm(h))) return `<span class="mono">${snap.lastNo + idx + 1}</span>`;
+            const matchSrc = state.sourceHeaders.find(sh => norm(sh) === norm(h) || norm(sh).includes(norm(h)) || norm(h).includes(norm(sh)));
+            return esc(matchSrc ? item.mapObj[matchSrc] : '—');
+          });
+          return `<tr class="row-new"><td style="color:var(--ok);font-weight:600;">Akan Masuk</td><td class="mono">#${snap.lastRow + idx + 1}</td>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
+        }).join('');
+      }
+      body.innerHTML = html;
+    }
+
+    async function loadLiveGoogleSheets() {
+      const s = loadSettings();
+      showError('');
+      try {
+        const hdr = { Authorization: `Bearer ${accessToken}` };
+        const [m1, m2] = await Promise.all([
+          fetch(`https://sheets.googleapis.com/v4/spreadsheets/${s.sourceId}?fields=spreadsheetId,properties.title,sheets.properties`, { headers: hdr }).then(r => r.json()),
+          fetch(`https://sheets.googleapis.com/v4/spreadsheets/${s.targetId}?fields=spreadsheetId,properties.title,sheets.properties`, { headers: hdr }).then(r => r.json())
+        ]);
+        if (m1.error) throw new Error(m1.error.message);
+        if (m2.error) throw new Error(m2.error.message);
+        const srcTab = s.sourceTab || m1.sheets[0].properties.title;
+        const dstTabs = m2.sheets.map(x => x.properties.title);
+        const rangeParams = dstTabs.map(t => 'ranges=' + encodeURIComponent(`'${t.replace(/'/g,"''")}'!A1:ZZ`)).join('&');
+
+        const [srcRes, dstValRes, dstFormRes] = await Promise.all([
+          fetch(`https://sheets.googleapis.com/v4/spreadsheets/${s.sourceId}/values/${encodeURIComponent(`'${srcTab.replace(/'/g,"''")}'!A1:ZZ`)}?valueRenderOption=FORMATTED_VALUE`, { headers: hdr }).then(r => r.json()),
+          fetch(`https://sheets.googleapis.com/v4/spreadsheets/${s.targetId}/values:batchGet?valueRenderOption=FORMATTED_VALUE&${rangeParams}`, { headers: hdr }).then(r => r.json()),
+          fetch(`https://sheets.googleapis.com/v4/spreadsheets/${s.targetId}/values:batchGet?valueRenderOption=FORMULA&${rangeParams}`, { headers: hdr }).then(r => r.json())
+        ]);
+        const snapshots = dstTabs.map((t, idx) => buildSnapshot(t, dstValRes.valueRanges?.[idx]?.values || [], dstFormRes.valueRanges?.[idx]?.values || []));
+        processAndRender(m1.properties.title, m2.properties.title, srcRes.values || [], snapshots, false);
+      } catch (e) {
+        showError('Gagal membaca Google Sheets: ' + e.message);
+      }
+    }
+
+    document.getElementById('btnSim').onclick = () => {
+      showError('');
+      const snaps = Object.entries(SIM_TARGET).map(([name, obj]) => buildSnapshot(name, obj.values, obj.formulas));
+      processAndRender('Data Painan (Simulasi)', 'Standar FOS (Simulasi)', SIM_SOURCE, snaps, true);
+    };
+
+    document.getElementById('btnGoogle').onclick = () => {
+      if (GOOGLE_CLIENT_ID.startsWith('ISI_')) {
+        showError('Isi GOOGLE_CLIENT_ID di kode script terlebih dahulu untuk koneksi live, atau klik "Mode Simulasi".');
+        return;
+      }
+      const client = google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: 'https://www.googleapis.com/auth/spreadsheets',
+        callback: (resp) => {
+          if (resp.error) { showError('Login dibatalkan: ' + resp.error); return; }
+          accessToken = resp.access_token;
+          loadLiveGoogleSheets();
+        }
+      });
+      client.requestAccessToken({ prompt: 'select_account' });
+    };
+
+    // Otomatis tampilkan simulasi pertama kali agar pengguna langsung melihat alurnya
+    document.getElementById('btnSim').click();
+  </script>
+</body>
+</html>
