@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Riwayat Kirim — Rekap FOS Painan</title>
+  <style>
+    :root { --bg: #f8fafc; --surface: #fff; --border: #e2e8f0; --text: #0f172a; --muted: #64748b; --brand: #c8102e; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+    .topbar { height: 60px; background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; position: sticky; top: 0; z-index: 20; }
+    .brand { font-weight: 700; font-size: 16px; }
+    .nav { display: flex; gap: 20px; overflow-x: auto; }
+    .nav a { text-decoration: none; color: var(--muted); font-size: 13px; font-weight: 500; white-space: nowrap; padding: 6px 0; border-bottom: 2px solid transparent; }
+    .nav a.active, .nav a:hover { color: var(--brand); }
+    .nav a.active { border-bottom-color: var(--brand); }
+    .container { max-width: 1120px; margin: 0 auto; padding: 24px; display: grid; gap: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    .card-head { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .btn { border: 1px solid var(--border); background: #fff; color: var(--text); padding: 8px 13px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .btn:hover { background: #f1f5f9; }
+    .entry { padding: 16px 20px; border-bottom: 1px solid var(--border); display: grid; gap: 10px; }
+    .entry:last-child { border-bottom: none; }
+    .detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+    .detail-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 12px; display: flex; justify-content: space-between; gap: 8px; }
+    .mono { font-family: ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+    .muted { font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Rekap FOS Painan</div>
+    <nav class="nav">
+      <a href="index.html">Pratinjau Hasil FOS</a>
+      <a href="antrean.html">Antrean Persetujuan</a>
+      <a href="pengaturan.html">Pengaturan & Pemetaan</a>
+      <a href="riwayat.html" class="active">Riwayat Kirim</a>
+    </nav>
+    <div style="display:flex; gap:8px;">
+      <button class="btn" id="btnCsv">Unduh Log CSV</button>
+      <button class="btn" id="btnClear" style="color:#b91c1c;">Hapus Log</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h1 style="font-size:16px;">Riwayat Pengiriman ke Standar FOS</h1>
+          <p class="muted">Semua pengiriman yang sudah dikonfirmasi tercatat otomatis di sini.</p>
+        </div>
+        <span class="mono muted" id="totalCount">0 pengiriman</span>
+      </div>
+      <div id="listWrap"></div>
+    </section>
+  </main>
+
+  <script>
+    const HISTORY_KEY = 'rekap_fos_history_v1';
+    function esc(s) { return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+    function getHistory() { try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); } catch { return []; } }
+
+    function render() {
+      const items = getHistory();
+      document.getElementById('totalCount').textContent = `${items.length} pengiriman`;
+      const wrap = document.getElementById('listWrap');
+      if (!items.length) {
+        wrap.innerHTML = `<div style="padding:40px; text-align:center;" class="muted">Belum ada riwayat pengiriman. Lakukan persetujuan & kirim dari halaman <strong>Antrean Persetujuan</strong>.</div>`;
+        return;
+      }
+      wrap.innerHTML = items.map(e => `
+        <div class="entry">
+          <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+            <strong style="font-size:13px;">+${e.total} baris masuk ke ${esc(e.targetTitle)}</strong>
+            <span class="mono muted">${esc(e.syncedAt)} · Checkpoint baris #${e.maxRow}</span>
+          </div>
+          <div class="detail-grid">
+            ${(e.details || []).map(d => `
+              <div class="detail-box">
+                <span>${esc(d.tabName)}</span>
+                <span class="mono">+${d.count} (No ${d.startNo}–${d.endNo})</span>
+              </div>`).join('')}
+          </div>
+        </div>`).join('');
+    }
+
+    document.getElementById('btnCsv').onclick = () => {
+      const items = getHistory();
+      if (!items.length) return;
+      const lines = ['Waktu,Tujuan,Tab,Jumlah Baris,No Awal,No Akhir,Range'];
+      items.forEach(e => (e.details || []).forEach(d => {
+        lines.push(`"${e.syncedAt}","${e.targetTitle}","${d.tabName}",${d.count},${d.startNo},${d.endNo},"${d.updatedRange || ''}"`);
+      }));
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'riwayat-rekap-fos-painan.csv';
+      a.click();
+    };
+
+    document.getElementById('btnClear').onclick = () => {
+      if (confirm('Hapus seluruh riwayat log lokal di browser ini?')) {
+        localStorage.removeItem(HISTORY_KEY);
+        render();
+      }
+    };
+
+    render();
+  </script>
+</body>
+</html>
