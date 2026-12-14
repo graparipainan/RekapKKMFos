@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antrean Persetujuan — Rekap FOS Painan</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    :root { --bg: #f8fafc; --surface: #fff; --border: #e2e8f0; --text: #0f172a; --muted: #64748b; --brand: #c8102e; --brand-dark: #a50d26; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+    .topbar { height: 60px; background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; position: sticky; top: 0; z-index: 20; }
+    .brand { font-weight: 700; font-size: 16px; white-space: nowrap; }
+    .nav { display: flex; gap: 20px; overflow-x: auto; }
+    .nav a { text-decoration: none; color: var(--muted); font-size: 13px; font-weight: 500; white-space: nowrap; padding: 6px 0; border-bottom: 2px solid transparent; }
+    .nav a.active, .nav a:hover { color: var(--brand); }
+    .nav a.active { border-bottom-color: var(--brand); }
+    .container { max-width: 1320px; margin: 0 auto; padding: 24px; display: grid; gap: 18px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+    .kpi { padding: 18px 20px; border-right: 1px solid var(--border); }
+    .kpi:last-child { border-right: none; }
+    .kpi label { font-size: 12px; color: var(--muted); display: block; }
+    .kpi strong { font-size: 24px; font-family: ui-monospace, monospace; font-variant-numeric: tabular-nums; display: block; margin-top: 4px; }
+    .toolbar { padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .input, select { border: 1px solid var(--border); background: #fff; border-radius: 8px; padding: 7px 10px; font-size: 12px; color: var(--text); }
+    .btn { border: 1px solid var(--border); background: #fff; color: var(--text); padding: 8px 13px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .btn:hover:not(:disabled) { background: #f1f5f9; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--brand-dark); }
+    .btn-ok { color: #15803d; border-color: #bbf7d0; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+    th { background: #f8fafc; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); }
+    .mono { font-family: ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+    .row-approved { background: #f0fdf4; }
+    .row-old { background: #f8fafc; color: #94a3b8; }
+    .banner { padding: 12px 16px; border-radius: 10px; font-size: 13px; }
+    .banner-ok { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
+    .banner-err { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,.5); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+    .modal { background: #fff; border-radius: 12px; max-width: 620px; width: 100%; overflow: hidden; border: 1px solid var(--border); }
+    .modal-head, .modal-foot { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .modal-foot { border-bottom: none; border-top: 1px solid var(--border); justify-content: flex-end; background: #f8fafc; }
+    .modal-body { padding: 18px 20px; max-height: 60vh; overflow-y: auto; display: grid; gap: 10px; font-size: 13px; }
+    .batch-item { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 12px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Rekap FOS Painan</div>
+    <nav class="nav">
+      <a href="index.html">Pratinjau Hasil FOS</a>
+      <a href="antrean.html" class="active">Antrean Persetujuan</a>
+      <a href="pengaturan.html">Pengaturan & Pemetaan</a>
+      <a href="riwayat.html">Riwayat Kirim</a>
+    </nav>
+    <div style="display:flex; gap:8px;">
+      <button class="btn" id="btnGoogle">Hubungkan Google</button>
+      <button class="btn btn-primary" id="btnSendTop" disabled>Kirim ke FOS (0)</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="msgBox" class="banner hidden"></div>
+
+    <section class="card kpi-grid">
+      <div class="kpi"><label>Baris Baru (Setelah FOS Terakhir)</label><strong id="kNew">0</strong></div>
+      <div class="kpi"><label>Disetujui & Siap Kirim</label><strong id="kApproved" style="color:#15803d;">0</strong></div>
+      <div class="kpi"><label>Perlu Pilih Tab Manual</label><strong id="kUnmapped" style="color:#b45309;">0</strong></div>
+      <div class="kpi"><label>Sudah di FOS (Dilewati)</label><strong id="kOld" style="color:#64748b;">0</strong></div>
+    </section>
+
+    <section class="card">
+      <div class="toolbar">
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <input class="input" id="searchInput" placeholder="Cari pelanggan, nomor, CS..." style="width:220px;" />
+          <select id="statusFilter">
+            <option value="new">Hanya Data Baru</option>
+            <option value="approved">Disetujui</option>
+            <option value="old">Sudah di FOS</option>
+            <option value="all">Semua Baris</option>
+          </select>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn" id="btnApproveAll">Setujui Semua Terpetakan</button>
+          <button class="btn" id="btnSim">Muat Contoh Simulasi</button>
+          <button class="btn btn-primary" id="btnSend" disabled>Kirim ke Standar FOS (0)</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Baris</th>
+              <th>Tanggal / Waktu</th>
+              <th>Jenis Transaksi</th>
+              <th>Ringkasan Data</th>
+              <th>Tab Tujuan Standar FOS</th>
+              <th>Status</th>
+              <th style="text-align:right;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="queueBody">
+            <tr><td colspan="7" style="text-align:center; padding:32px; color:#64748b;">Klik <strong>Hubungkan Google</strong> untuk membaca sheet asli, atau <strong>Muat Contoh Simulasi</strong>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Konfirmasi Eksplisit Sebelum Menulis ke Google Sheets -->
+  <div id="confirmModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 style="font-size:15px;">Konfirmasi Pengiriman ke Standar FOS</h3>
+        <button class="btn" id="btnCloseModal">Tutup</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-foot">
+        <button class="btn" id="btnCancelModal">Batal</button>
+        <button class="btn btn-primary" id="btnConfirmSend">Konfirmasi & Kirim ke Sheets</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GOOGLE_CLIENT_ID = 'ISI_GOOGLE_CLIENT_ID_ANDA.apps.googleusercontent.com';
+    const SETTINGS_KEY = 'rekap_fos_settings_v1';
+    const HISTORY_KEY = 'rekap_fos_history_v1';
+
+    let accessToken = null; // In-memory ONLY
+    let isSim = false;
+    let srcHeaders = [];
+    let targetSnapshots = [];
+    let targetTitle = 'Standar FOS';
+    let queueItems = [];
+
+    function loadSettings() {
+      const def = {
+        sourceId: '1zYuYpnO1UcYXiSzv7_c8VV-ZPv0LDJWUIgJ2lUkY_hQ',
+        targetId: '1x1LXocBBhYBl6Urk1xyBm_TnkJ8Q05w1nOVHAjEU39I',
+        sourceTab: '', headerRow: 0, lastSyncedRow: 0, tabRules: {}
+      };
+      try { return { ...def, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch { return def; }
+    }
+    function saveSettings(s) { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); }
+    function norm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim(); }
+    function esc(s) { return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+    function colLetter(n) { let s = '', x = n + 1; while (x > 0) { const r = (x - 1) % 26; s = String.fromCharCode(65 + r) + s; x = Math.floor((x - 1) / 26); } return s || 'A'; }
+    function showMsg(text, isErr = false) {
+      const el = document.getElementById('msgBox');
+      el.textContent = text;
+      el.className = 'banner ' + (isErr ? 'banner-err' : 'banner-ok');
+      el.classList.toggle('hidden', !text);
+    }
+
+    function detectHeaderIdx(rows) {
+      const kws = ['no','tanggal','tgl','waktu','timestamp','nama','pelanggan','msisdn','hp','transaksi','layanan','cs'];
+      let best = 0, bestScore = -1;
+      for (let i = 0; i < Math.min(rows.length, 8); i++) {
+        const nonEmpty = (rows[i] || []).filter(c => String(c || '').trim());
+        if (nonEmpty.length < 2) continue;
+        let score = nonEmpty.length;
+        nonEmpty.forEach(c => { if (kws.some(k => norm(c).includes(k))) score += 4; });
+        if (score > bestScore) { bestScore = score; best = i; }
+      }
+      return best;
+    }
+
+    function buildSnapshot(sheetMeta, values, formulas) {
+      const hIdx = detectHeaderIdx(values);
+      const headers = (values[hIdx] || []).map((c, i) => (c || '').trim() || `Kolom ${i + 1}`);
+      const dataRows = [];
+      for (let i = hIdx + 1; i < values.length; i++) {
+        if ((values[i] || []).some(c => String(c || '').trim())) dataRows.push({ sheetRow: i + 1, cells: values[i] });
+      }
+      const lastRow = dataRows.length ? dataRows[dataRows.length - 1].sheetRow : hIdx + 1;
+      const formulaCols = new Set();
+      const formulaIndicesToCopy = [];
+      if (formulas && formulas.length) {
+        const hdrF = formulas[hIdx] || [];
+        const firstF = formulas[hIdx + 1] || [];
+        const lastF = formulas[lastRow - 1] || [];
+        const nextF = formulas[lastRow] || [];
+        headers.forEach((h, idx) => {
+          const isArr = /^=\s*(ARRAYFORMULA|QUERY|FILTER|MAP|BYROW)\s*\(/i.test(String(hdrF[idx] || firstF[idx] || '').trim());
+          const hasLast = String(lastF[idx] || '').trim().startsWith('=');
+          const hasNext = String(nextF[idx] || '').trim().startsWith('=');
+          if (isArr || hasLast || hasNext) formulaCols.add(h);
+          if (hasLast && !isArr && !hasNext) formulaIndicesToCopy.push(idx);
+        });
+      }
+      const fpSet = new Set(dataRows.map(r => r.cells.filter(Boolean).map(norm).filter(t => t.length >= 4).sort().slice(0, 5).join('|')));
+      const noIdx = headers.findIndex(h => ['no','urut'].includes(norm(h)));
+      let lastNo = dataRows.length;
+      if (noIdx >= 0 && dataRows.length) {
+        const n = Number(String(dataRows[dataRows.length - 1].cells[noIdx] || '').replace(/\D/g, ''));
+        if (n > 0) lastNo = n;
+      }
+      return { sheetId: sheetMeta.sheetId, tabName: sheetMeta.title, gridRows: sheetMeta.rowCount || 1000, headers, lastRow, lastNo, formulaCols: Array.from(formulaCols), formulaIndicesToCopy, fpSet };
+    }
+
+    function autoMatchTab(catText, rules) {
+      const c = norm(catText);
+      for (const snap of targetSnapshots) {
+        const r = rules[snap.tabName];
+        if (r && r.enabled === false) continue;
+        const kws = (r?.keywords?.length ? r.keywords : snap.tabName.split(/[\/,&\-+]+/).map(x => x.trim())).filter(Boolean);
+        if (kws.some(k => c.includes(norm(k)) || norm(k).includes(c))) return snap.tabName;
+      }
+      return '';
+    }
+
+    function buildQueue(srcValues) {
+      const s = loadSettings();
+      const hIdx = s.headerRow > 0 ? s.headerRow - 1 : detectHeaderIdx(srcValues);
+      srcHeaders = (srcValues[hIdx] || []).map((c, i) => (c || '').trim() || `Kolom ${i + 1}`);
+      const tsIdx = srcHeaders.findIndex(h => ['timestamp','waktu','tanggal','tgl'].some(k => norm(h).includes(k)));
+      const catIdx = srcHeaders.findIndex(h => ['jenis transaksi','transaksi','layanan','kategori'].some(k => norm(h).includes(k)));
+      const allFp = new Set(); targetSnapshots.forEach(sn => sn.fpSet.forEach(fp => allFp.add(fp)));
+
+      queueItems = [];
+      for (let i = hIdx + 1; i < srcValues.length; i++) {
+        const row = srcValues[i] || [];
+        if (!row.some(c => String(c || '').trim())) continue;
+        const rowNum = i + 1;
+        const valuesByHeader = {};
+        srcHeaders.forEach((h, idx) => valuesByHeader[h] = (row[idx] || '').trim());
+        const fp = row.filter(Boolean).map(norm).filter(t => t.length >= 4).sort().slice(0, 5).join('|');
+        const already = allFp.has(fp) || (s.lastSyncedRow > 0 && rowNum <= s.lastSyncedRow);
+        const cat = catIdx >= 0 ? (row[catIdx] || '') : '';
+        queueItems.push({
+          id: 'r' + rowNum,
+          rowNum,
+          ts: tsIdx >= 0 ? (row[tsIdx] || '') : '',
+          cat,
+          summary: row.filter((_, idx) => idx !== tsIdx && idx !== catIdx).filter(Boolean).slice(0, 3).join(' · '),
+          valuesByHeader,
+          targetTab: already ? '' : autoMatchTab(cat || row.join(' '), s.tabRules || {}),
+          status: already ? 'old' : 'pending'
+        });
+      }
+      renderQueue();
+    }
+
+    function renderQueue() {
+      const q = norm(document.getElementById('searchInput').value);
+      const flt = document.getElementById('statusFilter').value;
+
+      const newItems = queueItems.filter(i => i.status !== 'old');
+      const approved = newItems.filter(i => i.status === 'approved' && i.targetTab);
+      const unmapped = newItems.filter(i => !i.targetTab);
+      const oldItems = queueItems.filter(i => i.status === 'old');
+
+      document.getElementById('kNew').textContent = newItems.length;
+      document.getElementById('kApproved').textContent = approved.length;
+      document.getElementById('kUnmapped').textContent = unmapped.length;
+      document.getElementById('kOld').textContent = oldItems.length;
+      document.getElementById('btnSend').disabled = approved.length === 0;
+      document.getElementById('btnSendTop').disabled = approved.length === 0;
+      document.getElementById('btnSend').textContent = `Kirim ke Standar FOS (${approved.length})`;
+      document.getElementById('btnSendTop').textContent = `Kirim ke FOS (${approved.length})`;
+
+      const visible = queueItems.filter(i => {
+        if (flt === 'new' && i.status === 'old') return false;
+        if (flt === 'approved' && i.status !== 'approved') return false;
+        if (flt === 'old' && i.status !== 'old') return false;
+        if (q && !norm(`${i.rowNum} ${i.ts} ${i.cat} ${i.summary} ${i.targetTab}`).includes(q)) return false;
+        return true;
+      });
+
+      const body = document.getElementById('queueBody');
+      if (visible.length === 0) {
+        body.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:28px; color:#64748b;">Tidak ada baris untuk filter ini.</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = visible.map(item => {
+        const locked = item.status === 'old';
+        const statusLabel = item.status === 'approved' ? '<span style="color:#15803d;font-weight:600;">Disetujui</span>'
+          : item.status === 'old' ? '<span style="color:#64748b;">Sudah di FOS</span>'
+          : item.targetTab ? '<span style="color:#b45309;font-weight:600;">Menunggu</span>'
+          : '<span style="color:#b91c1c;font-weight:600;">Pilih Tab</span>';
+
+        const tabOptions = `<option value="">— Pilih Tab —</option>` +
+          targetSnapshots.map(s => `<option value="${esc(s.tabName)}" ${item.targetTab === s.tabName ? 'selected' : ''}>${esc(s.tabName)}</option>`).join('');
+
+        return `
+          <tr class="${item.status === 'approved' ? 'row-approved' : locked ? 'row-old' : ''}">
+            <td class="mono">#${item.rowNum}</td>
+            <td class="mono">${esc(item.ts || '—')}</td>
+            <td style="font-weight:600;">${esc(item.cat || '—')}</td>
+            <td>${esc(item.summary || '—')}</td>
+            <td>${locked ? '—' : `<select data-tab-id="${item.id}">${tabOptions}</select>`}</td>
+            <td>${statusLabel}</td>
+            <td style="text-align:right;">
+              ${locked ? '' : item.status !== 'approved'
+                ? `<button class="btn btn-ok" data-approve="${item.id}" ${!item.targetTab ? 'disabled' : ''}>Setujui</button>`
+                : `<button class="btn" data-reset="${item.id}">Batal</button>`}
+            </td>
+          </tr>`;
+      }).join('');
+
+      body.querySelectorAll('select[data-tab-id]').forEach(sel => {
+        sel.onchange = () => {
+          const it = queueItems.find(x => x.id === sel.dataset.tabId);
+          if (it) { it.targetTab = sel.value; if (!it.targetTab && it.status === 'approved') it.status = 'pending'; renderQueue(); }
+        };
+      });
+      body.querySelectorAll('button[data-approve]').forEach(b => b.onclick = () => {
+        const it = queueItems.find(x => x.id === b.dataset.approve);
+        if (it && it.targetTab) { it.status = 'approved'; renderQueue(); }
+      });
+      body.querySelectorAll('button[data-reset]').forEach(b => b.onclick = () => {
+        const it = queueItems.find(x => x.id === b.dataset.reset);
+        if (it) { it.status = 'pending'; renderQueue(); }
+      });
+    }
+
+    function buildBatches() {
+      const s = loadSettings();
+      const approved = queueItems.filter(i => i.status === 'approved' && i.targetTab);
+      const grouped = {};
+      approved.forEach(it => { (grouped[it.targetTab] ||= []).push(it); });
+
+      return Object.entries(grouped).map(([tabName, items]) => {
+        const snap = targetSnapshots.find(sn => sn.tabName === tabName);
+        const colMap = s.tabRules?.[tabName]?.columnMapping || {};
+        const rows = items.map((it, idx) => snap.headers.map(h => {
+          const ruleVal = colMap[h];
+          // Lindungi kolom rumus Google Sheets dengan nilai null (tidak menimpa rumus!)
+          if (ruleVal === '__KEEP_FORMULA__' || (!ruleVal && snap.formulaCols.includes(h))) return null;
+          if (ruleVal === '__EMPTY__') return null;
+          if (ruleVal === '__AUTO_NO__' || (!ruleVal && ['no','urut'].includes(norm(h)))) return String(snap.lastNo + idx + 1);
+          if (ruleVal && it.valuesByHeader[ruleVal] !== undefined) return it.valuesByHeader[ruleVal];
+          const autoSrc = srcHeaders.find(sh => norm(sh) === norm(h) || norm(sh).includes(norm(h)) || norm(h).includes(norm(sh)));
+          return autoSrc ? (it.valuesByHeader[autoSrc] || '') : null;
+        }));
+        return { snap, items, rows, startRow: snap.lastRow + 1, startNo: snap.lastNo + 1, endNo: snap.lastNo + items.length };
+      });
+    }
+
+    // Penulis Aman Rumus: PUT dengan null untuk sel rumus + PASTE_FORMULA untuk rumus per baris
+    async function writeBatchFormulaSafe(spreadsheetId, batch) {
+      const { snap, rows, startRow } = batch;
+      const endRow = startRow + rows.length - 1;
+      const endCol = colLetter(Math.max(1, snap.headers.length) - 1);
+      const safeTitle = `'${snap.tabName.replace(/'/g, "''")}'`;
+      const range = `${safeTitle}!A${startRow}:${endCol}${endRow}`;
+      const hdr = { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' };
+
+      const putRes = await fetch(
+        `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent(range)}?valueInputOption=USER_ENTERED`,
+        { method: 'PUT', headers: hdr, body: JSON.stringify({ range, majorDimension: 'ROWS', values: rows }) }
+      ).then(r => r.json());
+      if (putRes.error) throw new Error(putRes.error.message);
+
+      if (snap.formulaIndicesToCopy.length > 0 && snap.lastRow >= 1) {
+        const requests = snap.formulaIndicesToCopy.map(colIdx => ({
+          copyPaste: {
+            source: { sheetId: snap.sheetId, startRowIndex: snap.lastRow - 1, endRowIndex: snap.lastRow, startColumnIndex: colIdx, endColumnIndex: colIdx + 1 },
+            destination: { sheetId: snap.sheetId, startRowIndex: startRow - 1, endRowIndex: endRow, startColumnIndex: colIdx, endColumnIndex: colIdx + 1 },
+            pasteType: 'PASTE_FORMULA', pasteOrientation: 'NORMAL'
+          }
+        }));
+        const cpRes = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}:batchUpdate`, {
+          method: 'POST', headers: hdr, body: JSON.stringify({ requests })
+        }).then(r => r.json());
+        if (cpRes.error) throw new Error(cpRes.error.message);
+      }
+      return putRes.updatedRange || range;
+    }
+
+    function openConfirmModal() {
+      const batches = buildBatches();
+      if (!batches.length) return;
+      const total = batches.reduce((a, b) => a + b.rows.length, 0);
+      document.getElementById('modalBody').innerHTML = `
+        <p>Anda akan menambahkan <strong class="mono">${total} baris</strong> ke <strong>${esc(targetTitle)}</strong>:</p>
+        ${batches.map(b => `
+          <div class="batch-item">
+            <strong>${esc(b.snap.tabName)}</strong> — <span class="mono" style="color:#15803d;">+${b.rows.length} baris</span> (mulai baris #${b.startRow}, No ${b.startNo}–${b.endNo})
+            ${b.snap.formulaCols.length ? `<div style="color:#1d4ed8;margin-top:4px;">${b.snap.formulaCols.length} kolom rumus dijaga aman & tidak ditimpa.</div>` : ''}
+          </div>`).join('')}
+        <p style="font-size:12px;color:#64748b;">Data lama dan rumus Google Sheets tidak akan terhapus.</p>`;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    async function executeSend() {
+      const batches = buildBatches();
+      const s = loadSettings();
+      const btn = document.getElementById('btnConfirmSend');
+      btn.disabled = true; btn.textContent = 'Mengirim...';
+      try {
+        const details = [];
+        let total = 0, maxRow = s.lastSyncedRow || 0;
+        for (const b of batches) {
+          let updatedRange = `${b.snap.tabName}!A${b.startRow}`;
+          if (!isSim) updatedRange = await writeBatchFormulaSafe(s.targetId, b);
+          details.push({ tabName: b.snap.tabName, count: b.rows.length, updatedRange, startNo: b.startNo, endNo: b.endNo });
+          total += b.rows.length;
+          b.items.forEach(it => { if (it.rowNum > maxRow) maxRow = it.rowNum; it.status = 'old'; });
+        }
+        const hist = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+        hist.unshift({ id: Date.now(), syncedAt: new Date().toLocaleString('id-ID'), targetTitle: isSim ? 'Standar FOS (Simulasi)' : targetTitle, total, maxRow, details });
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(hist.slice(0, 50)));
+        if (!isSim) { s.lastSyncedRow = maxRow; saveSettings(s); }
+        document.getElementById('confirmModal').classList.add('hidden');
+        showMsg(`Berhasil mengirim ${total} baris ke ${details.length} tab di ${isSim ? 'Standar FOS (Simulasi)' : targetTitle}.`);
+        renderQueue();
+      } catch (e) {
+        showMsg('Gagal mengirim: ' + e.message, true);
+      } finally {
+        btn.disabled = false; btn.textContent = 'Konfirmasi & Kirim ke Sheets';
+      }
+    }
+
+    async function loadLive() {
+      const s = loadSettings();
+      showMsg('');
+      try {
+        const hdr = { Authorization: `Bearer ${accessToken}` };
+        const [m1, m2] = await Promise.all([
+          fetch(`https://sheets.googleapis.com/v4/spreadsheets/${s.sourceId}?fields=properties.title,sheets.properties`, { headers: hdr }).then(r => r.json()),
+          fetch(`https://sheets.googleapis.com/v4/spreadsheets/${s.targetId}?fields=properties.title,sheets.properties`, { headers: hdr }).then(r => r.json())
+        ]);
+        if (m1.error) throw new Error(m1.error.message);
+        if (m2.error) throw new Error(m2.error.message);
+        isSim = false;
+        targetTitle = m2.properties.title;
+        const srcTab = s.sourceTab || m1.sheets[0].properties.title;
+        const dstMetas = m2.sheets.map(x => ({ sheetId: x.properties.sheetId, title: x.properties.title, rowCount: x.properties.gridProperties?.rowCount || 1000 }));
+        const rangeParams = dstMetas.map(m => 'ranges=' + encodeURIComponent(`'${m.title.replace(/'/g,"''")}'!A1:ZZ`)).join('&');
+
+        const [srcRes, dstValRes, dstFormRes] = await Promise.all([
+          fetch(`https://sheets.googleapis.com/v4/spreadsheets/${s.sourceId}/values/${encodeURIComponent(`'${srcTab.replace(/'/g,"''")}'!A1:ZZ`)}?valueRenderOption=FORMATTED_VALUE`, { headers: hdr }).then(r => r.json()),
+          fetch(`https://sheets.googleapis.com/v4/spreadsheets/${s.targetId}/values:batchGet?valueRenderOption=FORMATTED_VALUE&${rangeParams}`, { headers: hdr }).then(r => r.json()),
+          fetch(`https://sheets.googleapis.com/v4/spreadsheets/${s.targetId}/values:batchGet?valueRenderOption=FORMULA&${rangeParams}`, { headers: hdr }).then(r => r.json())
+        ]);
+        targetSnapshots = dstMetas.map((m, idx) => buildSnapshot(m, dstValRes.valueRanges?.[idx]?.values || [], dstFormRes.valueRanges?.[idx]?.values || []));
+        buildQueue(srcRes.values || []);
+      } catch (e) { showMsg('Gagal memuat Google Sheets: ' + e.message, true); }
+    }
+
+    document.getElementById('btnSim').onclick = () => {
+      isSim = true; targetTitle = 'Standar FOS (Simulasi)'; showMsg('');
+      targetSnapshots = [
+        buildSnapshot({ sheetId: 1, title: 'Ganti Kartu' }, [['No','Tanggal','Petugas CS','Nama Pelanggan','No HP','Jenis Transaksi','Bulan'], ['128','13/12/2026 08:35','Dedi','Budi Santoso','085263001188','Ganti Kartu Rusak','Desember']], [['No','Tanggal','Petugas CS','Nama Pelanggan','No HP','Jenis Transaksi','Bulan'], ['128','13/12/2026 08:35','Dedi','Budi Santoso','085263001188','Ganti Kartu Rusak','=TEXT(B2,"mmmm")']]),
+        buildSnapshot({ sheetId: 2, title: 'PSB & Migrasi Halo' }, [['No','Tanggal','Petugas CS','Nama Pelanggan','No HP','Jenis Transaksi'], ['64','12/12/2026 16:05','Dedi','Fajar','081166778899','Migrasi Halo']], []),
+        buildSnapshot({ sheetId: 3, title: 'IndiHome' }, [['No','Tanggal','Petugas CS','Nama Pelanggan','No HP','Jenis Transaksi'], ['91','12/12/2026 13:50','Nadia','Syafrudin','111809112233','IndiHome PSB']], [])
+      ];
+      buildQueue([
+        ['Tanggal','Petugas CS','Nama Pelanggan','No HP','Jenis Transaksi'],
+        ['13/12/2026 08:35','Dedi','Budi Santoso','085263001188','Ganti Kartu Rusak'],
+        ['13/12/2026 09:08','Rina','Arif Rahman','081275440912','Ganti Kartu Hilang'],
+        ['13/12/2026 09:19','Dedi','Siti Rahma','081166459012','Migrasi Kartu Halo'],
+        ['13/12/2026 09:27','Nadia','Zulkifli','111809551029','Pindah Alamat IndiHome']
+      ]);
+    };
+
+    document.getElementById('btnApproveAll').onclick = () => {
+      queueItems.forEach(i => { if (i.status === 'pending' && i.targetTab) i.status = 'approved'; });
+      renderQueue();
+    };
+    document.getElementById('searchInput').oninput = renderQueue;
+    document.getElementById('statusFilter').onchange = renderQueue;
+    document.getElementById('btnSend').onclick = openConfirmModal;
+    document.getElementById('btnSendTop').onclick = openConfirmModal;
+    document.getElementById('btnCloseModal').onclick = () => document.getElementById('confirmModal').classList.add('hidden');
+    document.getElementById('btnCancelModal').onclick = () => document.getElementById('confirmModal').classList.add('hidden');
+    document.getElementById('btnConfirmSend').onclick = executeSend;
+    document.getElementById('btnGoogle').onclick = () => {
+      if (GOOGLE_CLIENT_ID.startsWith('ISI_')) { showMsg('Isi GOOGLE_CLIENT_ID di kode script dulu, atau klik "Muat Contoh Simulasi".', true); return; }
+      google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID, scope: 'https://www.googleapis.com/auth/spreadsheets',
+        callback: (r) => { if (!r.error) { accessToken = r.access_token; loadLive(); } }
+      }).requestAccessToken({ prompt: 'select_account' });
+    };
+
+    document.getElementById('btnSim').click();
+  </script>
+</body>
+</html>
