@@ -4,13 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Pengaturan & Pemetaan — Rekap FOS Painan</title>
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     :root { --bg: #f8fafc; --surface: #fff; --border: #e2e8f0; --text: #0f172a; --muted: #64748b; --brand: #c8102e; --brand-dark: #a50d26; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+    body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
     .topbar { height: 60px; background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; position: sticky; top: 0; z-index: 20; }
-    .brand { font-weight: 700; font-size: 16px; }
+    .brand { font-weight: 700; font-size: 16px; white-space: nowrap; }
     .nav { display: flex; gap: 20px; overflow-x: auto; }
     .nav a { text-decoration: none; color: var(--muted); font-size: 13px; font-weight: 500; white-space: nowrap; padding: 6px 0; border-bottom: 2px solid transparent; }
     .nav a.active, .nav a:hover { color: var(--brand); }
@@ -19,12 +18,15 @@
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; display: grid; gap: 16px; }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
     label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 5px; color: #334155; }
-    input, select { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; background: #fff; }
-    .mono { font-family: ui-monospace, monospace; }
-    .btn { border: 1px solid var(--border); background: #fff; color: var(--text); padding: 8px 14px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    input, select { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; background: #fff; color: var(--text); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .btn { border: 1px solid var(--border); background: #fff; color: var(--text); padding: 8px 14px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .btn:hover { background: #f1f5f9; }
     .btn-primary { background: var(--brand); border-color: var(--brand); color: #fff; }
     .btn-primary:hover { background: var(--brand-dark); }
     .rule-card { border: 1px solid var(--border); border-radius: 10px; padding: 14px; display: grid; gap: 10px; background: #f8fafc; }
+    .help-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 14px; font-size: 12px; color: #334155; }
+    .help-box ol { padding-left: 18px; margin-top: 6px; display: grid; gap: 4px; }
     .muted { font-size: 12px; color: var(--muted); }
     .toast { padding: 10px 14px; border-radius: 8px; font-size: 12px; background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
     .hidden { display: none !important; }
@@ -46,9 +48,29 @@
     <div id="toast" class="toast hidden"></div>
 
     <section class="card">
+      <div>
+        <h1 style="font-size:16px;">1. Koneksi Login Google Sheets (Google OAuth Client ID)</h1>
+        <p class="muted">Isi sekali saja di sini agar tombol "Masuk Google Sheets" di semua halaman bisa langsung membaca dan menulis spreadsheet Anda.</p>
+      </div>
+      <div>
+        <label for="googleClientId">Google OAuth Client ID (berakhiran .apps.googleusercontent.com)</label>
+        <input id="googleClientId" class="mono" placeholder="Contoh: 275855765943-xxxxxxxxxxxx.apps.googleusercontent.com" />
+      </div>
+      <div class="help-box">
+        <strong>Cara mendapatkan Client ID (cukup sekali):</strong>
+        <ol>
+          <li>Buka <strong>console.cloud.google.com</strong> → pilih proyek Anda → aktifkan <strong>Google Sheets API</strong> di menu <em>APIs & Services → Library</em>.</li>
+          <li>Masuk ke <em>APIs & Services → Credentials → Create Credentials → OAuth client ID → Web application</em>.</li>
+          <li>Di bagian <strong>Authorized JavaScript origins</strong>, isi alamat website Anda: <code class="mono" id="originHint">https://graparipainan.github.io</code></li>
+          <li>Salin <strong>Client ID</strong> yang muncul, tempel di kotak di atas, lalu klik <strong>Simpan Pengaturan</strong>.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
         <div>
-          <h1 style="font-size:16px;">1. Konfigurasi Dua Spreadsheet Google Sheets</h1>
+          <h2 style="font-size:16px;">2. Konfigurasi Dua Spreadsheet Google Sheets</h2>
           <p class="muted">Bisa tempel link Google Sheets lengkap atau langsung ID-nya.</p>
         </div>
         <button class="btn" id="btnSwap">Tukar Sumber ↔ Tujuan</button>
@@ -78,12 +100,10 @@
     <section class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
         <div>
-          <h2 style="font-size:16px;">2. Kata Kunci Pengelompokan Tab Standar FOS</h2>
+          <h2 style="font-size:16px;">3. Kata Kunci Pengelompokan Tab Standar FOS</h2>
           <p class="muted">Atur nama tab di Standar FOS dan kata kunci jenis transaksi (dipisahkan koma) agar otomatis dikelompokkan.</p>
         </div>
-        <div style="display:flex; gap:8px;">
-          <button class="btn" id="btnAddRule">+ Tambah Aturan Tab</button>
-        </div>
+        <button class="btn" id="btnAddRule">+ Tambah Aturan Tab</button>
       </div>
       <div id="rulesContainer" style="display:grid; gap:12px;"></div>
     </section>
@@ -92,6 +112,7 @@
   <script>
     const SETTINGS_KEY = 'rekap_fos_settings_v1';
     const DEFAULT_SETTINGS = {
+      googleClientId: '',
       sourceId: '1zYuYpnO1UcYXiSzv7_c8VV-ZPv0LDJWUIgJ2lUkY_hQ',
       targetId: '1x1LXocBBhYBl6Urk1xyBm_TnkJ8Q05w1nOVHAjEU39I',
       sourceTab: '', headerRow: 0, lastSyncedRow: 0,
@@ -102,6 +123,10 @@
         'Pembayaran & Tagihan': { enabled: true, keywords: ['bayar', 'tagihan', 'billing', 'isolir'], columnMapping: {} }
       }
     };
+
+    if (window.location.origin && window.location.origin.startsWith('http')) {
+      document.getElementById('originHint').textContent = window.location.origin;
+    }
 
     function extractId(input) {
       const m = String(input || '').trim().match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
@@ -116,10 +141,11 @@
     function notify(msg) {
       const el = document.getElementById('toast');
       el.textContent = msg; el.classList.remove('hidden');
-      setTimeout(() => el.classList.add('hidden'), 3000);
+      setTimeout(() => el.classList.add('hidden'), 3500);
     }
 
     function renderForm() {
+      document.getElementById('googleClientId').value = settings.googleClientId || '';
       document.getElementById('sourceId').value = settings.sourceId;
       document.getElementById('targetId').value = settings.targetId;
       document.getElementById('sourceTab').value = settings.sourceTab || '';
@@ -157,6 +183,7 @@
     }
 
     function collectAndSave() {
+      settings.googleClientId = document.getElementById('googleClientId').value.trim();
       settings.sourceId = extractId(document.getElementById('sourceId').value);
       settings.targetId = extractId(document.getElementById('targetId').value);
       settings.sourceTab = document.getElementById('sourceTab').value.trim();
@@ -173,7 +200,7 @@
       settings.tabRules = nextRules;
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
       renderForm();
-      notify('Pengaturan berhasil disimpan dan langsung dipakai di halaman Pratinjau & Antrean.');
+      notify('Pengaturan berhasil disimpan! Sekarang Anda bisa langsung klik "Masuk Google Sheets" di halaman Pratinjau atau Antrean.');
     }
 
     document.getElementById('btnSwap').onclick = () => {
